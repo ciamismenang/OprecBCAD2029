@@ -93,6 +93,16 @@ a:hover{color:var(--blue-d)}
 .upa{background:var(--acc-soft);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:10px;color:var(--mut)}
 .upa b{color:var(--ink)}
 
+/* ---------- keterangan dapil ---------- */
+.dapket{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+.dapket .hd{background:var(--bg);color:var(--mut);font-weight:700;padding:8px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.dapket .r{display:grid;grid-template-columns:68px 1fr;gap:8px;padding:7px 12px;border-top:1px solid var(--line);color:var(--mut)}
+.dapket .r b{color:var(--ink)}
+.dapket .r.on{background:var(--acc-soft)}
+.dapket .r.on b{color:var(--acc-d)}
+.dapket .r.home b::after{content:" ⌂";color:var(--mut2);font-weight:600}
+.dapket .ft{padding:7px 12px;border-top:1px solid var(--line);color:var(--mut2);font-size:12px}
+
 /* ---------- deadline ---------- */
 .dl{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:10px 12px;font-size:13.5px;margin:12px 0 0;color:var(--mut)}
 .dl b{color:var(--ink)}
@@ -241,6 +251,7 @@ a:hover{color:var(--blue-d)}
         <div id="dapilBox" class="hide" style="margin-top:12px">
           <div class="hint">Dapil yang diminati (DPRD Kab. Ciamis):</div>
           <div class="chips" data-f="dapil" data-opts="Dapil 1|Dapil 2|Dapil 3|Dapil 4|Dapil 5|Dapil 6|Ikut keputusan partai" data-sm="1"></div>
+          <div class="dapket" id="dapilKet"></div>
         </div>
         <div class="err-msg">Pilih tingkat (dan dapil untuk DPRD Kab.).</div></div>
 
@@ -504,12 +515,24 @@ $("kec").onchange=()=>{
   save(); clearBad("kec");
 };
 $("desa").onchange=()=>{ save(); clearBad("kec"); };
+$("kec").addEventListener("change",renderDapilKet);
 $("thn").onchange=()=>{ showUsia(); save(); clearBad("thn"); };
 ["nama","wa","kerjaLain","komNama","akun"].forEach(id=>$(id).addEventListener("input",()=>{ save(); clearBad(id); }));
 
 /* ---------- tampil/sembunyi bertingkat ---------- */
+function renderDapilKet(){
+  const k=$("kec").value, home=(k && k!=="LUAR") ? WIL[k].d : 0;
+  let h='<div class="hd">Wilayah dapil DPRD Kab. Ciamis</div>';
+  for(let d=1; d<=6; d++){
+    const ks=Object.keys(WIL).filter(x=>WIL[x].d===d).sort();
+    h+='<div class="r'+(S.dapil==="Dapil "+d?" on":"")+(home===d?" home":"")+'"><b>Dapil '+d+'</b><span>'+ks.join(", ")+'</span></div>';
+  }
+  if(home) h+='<div class="ft">⌂ = dapil tempat domisili Anda</div>';
+  $("dapilKet").innerHTML=h;
+}
 function onChange(f){
   $("dapilBox").classList.toggle("hide", S.tingkat!=="DPRD Kab. Ciamis");
+  renderDapilKet();
   $("kerjaLain").classList.toggle("hide", S.kerja!=="Lainnya");
   $("upaBox").classList.toggle("hide", S.anggota!=="Sudah anggota");
   const kom=S.kom||[]; $("komDetail").classList.toggle("hide", !kom.length || kom.includes("Belum ada"));
@@ -632,7 +655,7 @@ async function apiPost(p){
            diubah_terakhir:now, jumlah_ubah:(old.jumlah_ubah||0)+1};
   } else {
     if(i>-1) return {ok:true};
-    DB.push({...p, timestamp:now, duplikat: DB.some(x=>normWa(x.wa)===normWa(p.wa))?"Ya":"", jumlah_ubah:0, kunci_edit:""});
+    DB.push({...p, timestamp:now, timestamp_iso:new Date().toISOString(), duplikat: DB.some(x=>normWa(x.wa)===normWa(p.wa))?"Ya":"", jumlah_ubah:0, kunci_edit:""});
   }
   dbSave(); return {ok:true};
 }
