@@ -72,6 +72,7 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:0;border-co
 .btn.pri{background:var(--acc);color:#fff}
 .btn.pri:hover{background:var(--acc-d)}
 .btn.pri:disabled{opacity:.6}
+.btn.pri[data-lbl]{opacity:1;cursor:progress}
 .btn.sec{background:var(--bg);color:var(--ink);flex:0 0 34%}
 .hide{display:none!important}
 .done{text-align:center;padding:30px 4px}
@@ -102,6 +103,18 @@ a:hover{color:var(--blue-d)}
 .dapket .r.on b{color:var(--acc-d)}
 .dapket .r.home b::after{content:" ⌂";color:var(--mut2);font-weight:600}
 .dapket .ft{padding:7px 12px;border-top:1px solid var(--line);color:var(--mut2);font-size:12px}
+
+a.wa{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#128C4A;text-decoration:none;border:1px solid #BFE8CF;background:#F0FBF4;border-radius:999px;padding:6px 12px;margin-top:6px;font-size:13.5px}
+a.wa:hover{background:#E1F7E9;color:#0E7A40}
+
+/* ---------- loading berputar ---------- */
+@keyframes sp{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px;margin-right:8px;flex:0 0 auto}
+.spin.dark{border-color:rgba(16,24,32,.12);border-top-color:var(--acc)}
+.spin.big{width:44px;height:44px;border-width:4px;margin:0}
+.loader{position:fixed;inset:0;z-index:50;background:rgba(238,242,246,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-weight:700;color:var(--mut);transition:opacity .25s}
+.loader.off{opacity:0;pointer-events:none}
+.loadmsg{display:flex;align-items:center;font-size:13.5px;color:var(--mut);margin-top:8px}
 
 /* ---------- deadline ---------- */
 .dl{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:10px 12px;font-size:13.5px;margin:12px 0 0;color:var(--mut)}
@@ -160,6 +173,7 @@ a:hover{color:var(--blue-d)}
 </style>
 </head>
 <body>
+<div id="loader" class="loader"><div class="spin dark big"></div><div>Memuat formulir…</div></div>
 <div class="layout">
 <aside class="side"><div class="in">
   <div class="hero">
@@ -215,7 +229,7 @@ a:hover{color:var(--blue-d)}
           <input type="tel" id="eWa" inputmode="tel" placeholder="Nomor WA saat mendaftar" maxlength="16">
           <button type="button" class="btn pri" id="eOpen" style="width:100%;margin-top:10px">Buka data saya</button>
           <div id="eMsg" class="info"></div>
-          <div class="hint" style="margin:8px 0 0">Lupa kode? Hubungi admin pendaftaran.</div>
+          <div class="hint" style="margin:10px 0 0" id="lupaKode">Lupa kode? Hubungi admin pendaftaran.</div>
         </div>
       </div>
 
@@ -516,6 +530,7 @@ $("kec").onchange=()=>{
 };
 $("desa").onchange=()=>{ save(); clearBad("kec"); };
 $("kec").addEventListener("change",renderDapilKet);
+$("eWa").addEventListener("input",()=>renderLupaKode());
 $("thn").onchange=()=>{ showUsia(); save(); clearBad("thn"); };
 ["nama","wa","kerjaLain","komNama","akun"].forEach(id=>$(id).addEventListener("input",()=>{ save(); clearBad(id); }));
 
@@ -685,7 +700,19 @@ function phase(){
   return "buka";
 }
 function editOpen(){ const b = CFG.batas_ubah || CFG.tutup; return !b || new Date() <= b; }
+function busy(btn, on, text){
+  if(on){ btn.dataset.lbl=btn.dataset.lbl||btn.textContent; btn.disabled=true; btn.innerHTML='<span class="spin"></span>'+text; }
+  else { btn.disabled=false; btn.textContent=text||btn.dataset.lbl||""; delete btn.dataset.lbl; }
+}
 function adminWa(){ return CFG.admin_wa || CONFIG.ADMIN_WA; }
+function renderLupaKode(){
+  const el=$("lupaKode"), wa=adminWa();
+  if(!wa){ el.textContent="Lupa kode? Hubungi admin pendaftaran."; return; }
+  const w=normWa($("eWa").value);
+  const msg="Assalamu'alaikum, saya lupa kode pendaftaran BCAD terbuka PKS Ciamis."+
+            (w ? " Nomor WA saat mendaftar: "+w+"." : "")+" Mohon dibantu. Terima kasih.";
+  el.innerHTML='Lupa kode?<br><a class="wa" target="_blank" rel="noopener" href="https://wa.me/'+wa+'?text='+encodeURIComponent(msg)+'">💬 Tanya admin via WhatsApp</a>';
+}
 async function apiConfig(){
   if(!DEMO){
     const r=await fetch(CONFIG.SCRIPT_URL+"?action=config");
@@ -732,6 +759,7 @@ function applyDeadline(){
     if(eo && WANT_EDIT){ WANT_EDIT=false; const kv=$("eKode").value; $("closedEditBtn").onclick(); $("eKode").value=kv; $("eWa").focus(); }
   }
 }
+function hideLoader(){ const l=$("loader"); l.classList.add("off"); setTimeout(()=>l.remove(),300); }
 let EDIT_FROM_CLOSED=false, ADMIN_SET=true, WANT_EDIT=false;
 $("closedEditBtn").onclick=()=>{
   EDIT_FROM_CLOSED=true;
@@ -740,13 +768,15 @@ $("closedEditBtn").onclick=()=>{
   $("editPanel").classList.remove("hide"); go(1); $("eKode").focus();
 };
 async function initDeadline(){
+  const stop=setTimeout(hideLoader, 8000);   // jangan biarkan pendaftar menunggu lebih dari 8 detik
   try{
     const c=await apiConfig();
     if(c && c.ok){
       CFG={buka:toDate(c.buka), tutup:toDate(c.tutup), batas_ubah:toDate(c.batas_ubah), pesan:c.pesan||"", admin_wa:String(c.admin_wa||"").replace(/\D/g,"")};
     }
   }catch(e){ /* gagal ambil jadwal: form tetap tampil, server tetap menolak bila sudah tutup */ }
-  applyDeadline();
+  clearTimeout(stop); hideLoader();
+  applyDeadline(); renderLupaKode();
   setInterval(applyDeadline, 60000);
 }
 
@@ -834,7 +864,7 @@ function resetForm(kodeEdit){   // kembali ke form kosong; bila kodeEdit diisi, 
   $("doneArea").classList.add("hide"); $("formArea").classList.remove("hide"); $("bar").classList.remove("hide");
   $("editBanner").classList.add("hide"); $("editEntry").classList.remove("hide");
   $("doneTitle").textContent="Pendaftaran terkirim"; $("eMsg").textContent=""; $("sendErr").style.display="none";
-  $("next").disabled=false;
+  $("next").disabled=false; delete $("next").dataset.lbl; $("back").disabled=false;
   $("editPanel").classList.toggle("hide", !kodeEdit);
   $("eKode").value = kodeEdit || "";
   go(1);
@@ -849,10 +879,10 @@ function resetForm(kodeEdit){   // kembali ke form kosong; bila kodeEdit diisi, 
 $("eOpen").onclick=async()=>{
   const k=$("eKode").value.trim().toUpperCase(), w=normWa($("eWa").value), m=$("eMsg");
   if(!/^BT29-[A-Z0-9]{5}$/.test(k) || !/^08\d{8,12}$/.test(w)){ m.textContent="Periksa kembali kode dan nomor WA."; return; }
-  m.textContent="Membuka data…"; $("eOpen").disabled=true;
+  m.textContent=""; busy($("eOpen"),true,"Membuka data…");
   try{
     const t=await apiGet(k,w);
-    if(!t.ok){ m.textContent=t.error||"Data tidak ditemukan."; $("eOpen").disabled=false; return; }
+    if(!t.ok){ m.textContent=t.error||"Data tidak ditemukan."; busy($("eOpen"),false); return; }
     const o=JSON.parse(t.raw||"{}");
     Object.keys(S).forEach(x=>delete S[x]);
     Object.assign(S,o.S||{}); S._kode=k;
@@ -865,12 +895,12 @@ $("eOpen").onclick=async()=>{
     buildChecks("sedia",SEDIA); buildChecks("data",DATA);
     showUsia(); paintAll(); onChange(); go(1);
   }catch(e){ m.textContent="Gagal membuka data. Periksa sinyal lalu coba lagi."; }
-  $("eOpen").disabled=false;
+  busy($("eOpen"),false);
 };
 async function submit(){
   const btn=$("next"), er=$("sendErr");
   er.style.display="none";
-  btn.disabled=true; btn.textContent="Mengirim…";
+  busy(btn,true, EDIT ? "Menyimpan…" : "Mengirim…"); $("back").disabled=true;
   const p=payload(); save();
   try{
     let ok=false, t=null;
@@ -879,7 +909,7 @@ async function submit(){
     }catch(e1){ t=null; }
     if(t && !t.ok){   // ditolak server (mis. data dikunci): tampilkan alasannya
       er.textContent=t.error||"Gagal menyimpan."; er.style.display="block";
-      btn.disabled=false; btn.textContent=EDIT?"Simpan perubahan":"Kirim pendaftaran"; return;
+      busy(btn,false,EDIT?"Simpan perubahan":"Kirim pendaftaran"); $("back").disabled=false; return;
     }
     if(!t){
       // cadangan: kirim tanpa membaca balasan (kode yang sama tidak akan tercatat dua kali)
@@ -889,7 +919,7 @@ async function submit(){
     if(ok) finish(p);
   }catch(e){
     er.textContent="Gagal mengirim. Periksa sinyal internet lalu ketuk Kirim lagi. Isian Anda tidak hilang.";
-    er.style.display="block"; btn.disabled=false; btn.textContent=EDIT?"Simpan perubahan":"Kirim pendaftaran";
+    er.style.display="block"; busy(btn,false,EDIT?"Simpan perubahan":"Kirim pendaftaran"); $("back").disabled=false;
   }
 }
 function finish(p){
